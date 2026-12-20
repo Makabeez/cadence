@@ -1,9 +1,11 @@
 import { extractCompleteDocument } from '../public/document.js';
 import { tokensPerSecond } from '../public/gauge.js';
 
-// Deltas closer together than this are merged into one replay event. The merged
-// event keeps the LATER timestamp, so a replay never shows text earlier than it
-// actually arrived.
+// Deltas that arrive within COALESCE_MS of the start of the current bucket are
+// merged into one replay event. The window is anchored at the bucket start (not
+// slid forward), so a fast continuous stream still yields one event per ~25 ms
+// instead of collapsing into a few huge chunks. The merged event keeps the
+// LATER timestamp, so a replay never shows text earlier than it arrived.
 export const COALESCE_MS = 25;
 
 /**
@@ -17,6 +19,7 @@ export function createRecorder() {
   let doneAt = null;
   let usage = null;
   let finishReason = null;
+  let bucketStart = null;
 
   return {
     record(t, event) {
@@ -27,10 +30,11 @@ export function createRecorder() {
       } else if (event.type === 'delta') {
         raw += event.text;
         const last = events.at(-1);
-        if (last?.event.type === 'delta' && t - last.t < COALESCE_MS) {
+        if (last?.event.type === 'delta' && t - bucketStart < COALESCE_MS) {
           last.event.text += event.text;
           last.t = t;
         } else {
+          bucketStart = t;
           events.push({ t, event: { type: 'delta', text: event.text } });
         }
       } else if (event.type === 'usage') {

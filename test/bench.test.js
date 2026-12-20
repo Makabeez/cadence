@@ -65,3 +65,17 @@ test('summary and markdown use only successful runs and show n/a for gaps', () =
   assert.match(emptyMd, /n\/a \(n\/a–n\/a\) \| n\/a \| n\/a/);
   assert.equal(emptyMd.includes('×'), false);
 });
+
+test('a fast continuous stream is bucketed, not collapsed into one chunk', () => {
+  const rec = createRecorder();
+  rec.record(0, { type: 'first' });
+  // 1000 deltas, 2 ms apart: 2 s of streaming.
+  for (let i = 0; i < 1000; i += 1) rec.record(10 + i * 2, { type: 'delta', text: 'x' });
+  const deltas = rec.result().events.filter((e) => e.event.type === 'delta');
+  // Each bucket holds every delta within COALESCE_MS of its first one:
+  // ceil(25 / 2) = 13 deltas per bucket -> ceil(1000 / 13) = 77 buckets.
+  const perBucket = Math.ceil(COALESCE_MS / 2);
+  assert.equal(deltas.length, Math.ceil(1000 / perBucket));
+  assert.equal(deltas.map((e) => e.event.text).join('').length, 1000, 'no text lost');
+  for (let i = 1; i < deltas.length; i += 1) assert.ok(deltas[i].t > deltas[i - 1].t);
+});
