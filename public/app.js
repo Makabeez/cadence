@@ -21,6 +21,7 @@ const TERMINAL_STATUSES = new Set(['complete', 'incomplete', 'error', 'stopped']
 
 const state = {
   ready: false,
+  mode: 'live',
   running: false,
   runSeq: 0,
   lanes: new Map(),
@@ -49,6 +50,7 @@ function collectRefs(root) {
     rate: q('rate'),
     tokens: q('tokens'),
     elapsed: q('elapsed'),
+    ttfb: q('ttfb'),
     tabs: q('tabs'),
     tabPreview: root.querySelector('[data-tab="preview"]'),
     tabSource: root.querySelector('[data-tab="source"]'),
@@ -98,6 +100,7 @@ function showNotice(lane, tone, title, text) {
 function resetLane(lane) {
   lane.raw = '';
   lane.pendingText = '';
+  lane.requestAt = null;
   lane.firstByteAt = null;
   lane.usage = null;
   lane.doneAt = null;
@@ -124,6 +127,7 @@ function resetLane(lane) {
   lane.refs.stageLabel.textContent = 'Stage';
   lane.refs.tokens.textContent = '—';
   lane.refs.elapsed.textContent = '—';
+  lane.refs.ttfb.textContent = '—';
   setGauge(lane, { rate: null, state: 'waiting' });
   setStatus(lane, 'idle');
 }
@@ -156,6 +160,9 @@ function flushSource(lane) {
 function markFirstByte(lane) {
   if (lane.firstByteAt !== null) return;
   lane.firstByteAt = performance.now();
+  if (lane.requestAt !== null) {
+    lane.refs.ttfb.textContent = formatDuration(lane.firstByteAt - lane.requestAt);
+  }
   setStatus(lane, 'streaming');
   setGauge(lane, { rate: null, state: 'measuring' });
   lane.refs.stageLabel.textContent = 'Waiting for document content…';
@@ -220,12 +227,12 @@ function finalizeLane(lane, event) {
   }
 
   lane.pendingText = '';
-  const document = extractCompleteDocument(lane.raw);
+  const result = extractCompleteDocument(lane.raw);
 
-  if (document.complete) {
-    lane.refs.sourceCode.textContent = document.html;
+  if (result.complete) {
+    lane.refs.sourceCode.textContent = result.html;
     lane.refs.source.scrollTop = 0;
-    mountPreview(lane, document.html);
+    mountPreview(lane, result.html);
     lane.refs.notice.hidden = true;
     lane.refs.placeholder.hidden = true;
     lane.refs.tabs.hidden = false;
@@ -393,6 +400,7 @@ async function runLane(lane, prompt, runId) {
   setStatus(lane, 'connecting');
   lane.refs.stageLabel.textContent = 'Connecting…';
   setGauge(lane, { rate: null, state: 'waiting' });
+  lane.requestAt = performance.now();
 
   try {
     const response = await fetch(`/api/lanes/${encodeURIComponent(lane.config.id)}`, {
@@ -453,7 +461,19 @@ async function checkStatus() {
     const payload = await response.json();
     ready = Boolean(payload?.ready);
 
-    if (ready) {
+    if (ready && payload?.mode === 'replay') {
+      state.mode = 'replay';
+      serverPill.dataset.state = 'replay';
+      serverText.textContent = 'Replay · recorded run';
+      if (typeof payload.replay?.prompt === 'string') promptInput.value = payload.replay.prompt;
+      promptInput.readOnly = true;
+      const when = payload.replay?.recordedAt
+        ? ` recorded ${new Date(payload.replay.recordedAt).toUTCString()}`
+        : '';
+      composerNote.textContent =
+        `Replay mode: no API key in use. Both lanes replay a real Fireworks run${when} with its original timing and provider-reported token usage. The prompt is fixed to the recorded one.`;
+      composerNote.hidden = false;
+    } else if (ready) {
       serverPill.dataset.state = 'ready';
       serverText.textContent = 'Server key ready';
       composerNote.hidden = true;

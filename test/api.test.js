@@ -228,3 +228,103 @@ test('static assets are served and the key never reaches the browser', async () 
     assert.equal(missing.status, 404);
   });
 });
+
+test('lane requests past the concurrency cap get a 429 and never reach Fireworks', async () => {
+  let calls = 0;
+  let release;
+  const gate = new Promise((resolve) => {
+    release = resolve;
+  });
+  const fetchImpl = async () => {
+    calls += 1;
+    await gate;
+    return happyUpstream();
+  };
+
+  await withServer({ apiKey: SECRET, fetchImpl, maxConcurrentStreams: 1 }, async (baseUrl) => {
+    const first = await postLane(baseUrl, 'left');
+    assert.equal(first.status, 200);
+
+    const second = await postLane(baseUrl, 'right');
+    assert.equal(second.status, 429);
+    assert.equal(second.headers.get('retry-after'), '10');
+    assert.equal(calls, 1);
+
+    release();
+    await readEvents(first);
+
+    const third = await postLane(baseUrl, 'right');
+    assert.equal(third.status, 200, 'the slot is released when a stream ends');
+    await readEvents(third);
+  });
+});
+
+function replayFixture() {
+  const lane = (model) => ({
+    model,
+    events: [
+      { t: 5, event: { type: 'first' } },
+      { t: 10, event: { type: 'delta', text: '<!DOCTYPE html><html>' } },
+      { t: 20, event: { type: 'delta', text: '<body>ok</body></html>' } },
+      { t: 25, event: { type: 'usage', usage: { outputTokens: 42, inputTokens: 7, totalTokens: 49 } } },
+      {
+        t: 30,
+        event: {
+          type: 'done',
+          finishReason: 'stop',
+          usage: { outputTokens: 42, inputTokens: 7, totalTokens: 49 },
+        },
+      },
+    ],
+  });
+  return {
+    recordedAt: '2026-12-21T10:00:00.000Z',
+    prompt: PROMPT,
+    lanes: Object.fromEntries(LANES.map((l) => [l.id, lane(l.model)])),
+  };
+}
+
+test('replay mode serves recorded events with no key and no upstream calls', async () => {
+  let calls = 0;
+  const fetchImpl = async () => {
+    calls += 1;
+    return happyUpstream();
+  };
+
+  await withServer({ apiKey: '', fetchImpl, replay: replayFixture() }, async (baseUrl) => {
+    const status = await (await fetch(`${baseUrl}/api/status`)).json();
+    assert.equal(status.ready, true);
+    assert.equal(status.mode, 'replay');
+    assert.equal(status.replay.prompt, PROMPT);
+
+    const startedAt = performance.now();
+    const response = await postLane(baseUrl, 'left');
+    assert.equal(response.status, 200);
+    const events = await readEvents(response);
+    const elapsed = performance.now() - startedAt;
+
+    assert.deepEqual(events.map((e) => e.type), ['start', 'first', 'delta', 'delta', 'usage', 'done']);
+    assert.equal(events[0].replay, true);
+    assert.equal(events[5].usage.outputTokens, 42);
+    assert.ok(elapsed >= 25, `replay should keep recorded timing (took ${elapsed.toFixed(1)} ms)`);
+    assert.equal(calls, 0);
+  });
+});
+
+test('live mode reports itself as live', async () => {
+  await withServer({ apiKey: SECRET }, async (baseUrl) => {
+    const status = await (await fetch(`${baseUrl}/api/status`)).json();
+    assert.equal(status.mode, 'live');
+    assert.equal('replay' in status, false);
+  });
+});
+
+test('invalid replay fixtures are rejected at startup', () => {
+  assert.throws(() => createApp({ replay: {} }), /prompt/);
+  const missingLane = replayFixture();
+  delete missingLane.lanes.right;
+  assert.throws(() => createApp({ replay: missingLane }), /right lane/);
+  const unordered = replayFixture();
+  unordered.lanes.left.events.reverse();
+  assert.throws(() => createApp({ replay: unordered }), /ascending/);
+});

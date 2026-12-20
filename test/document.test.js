@@ -56,3 +56,18 @@ test('accepts uppercase tags and whitespace in the closing tag', () => {
   assert.equal(result.complete, true);
   assert.equal(result.html, raw);
 });
+
+test('falls back to the full output when the document itself contains a fence', () => {
+  const html = [
+    '<!DOCTYPE html>',
+    '<html><body><script>',
+    'const help = `Usage:',
+    '```',
+    'tap tap tap',
+    '```',
+    '`;',
+    '</script></body></html>',
+  ].join('\n');
+  const raw = `Here it is:\n\`\`\`html\n${html}\n\`\`\`\nDone.`;
+  assert.deepEqual(extractCompleteDocument(raw), { complete: true, html });
+});

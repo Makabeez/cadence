@@ -54,10 +54,10 @@ test('the iframe is created in script only after a document is complete', async 
   assert.equal(app.includes("document.createElement('iframe')"), true);
 
   const finalize = app.slice(app.indexOf('function finalizeLane'), app.indexOf('function failLane'));
-  const completeBranch = finalize.slice(finalize.indexOf('if (document.complete)'));
-  const mountCall = completeBranch.indexOf('mountPreview(lane, document.html)');
+  const completeBranch = finalize.slice(finalize.indexOf('if (result.complete)'));
+  const mountCall = completeBranch.indexOf('mountPreview(lane, result.html)');
   assert.ok(mountCall > 0, 'mountPreview should be called in the complete branch');
 
-  const beforeCompleteBranch = finalize.slice(0, finalize.indexOf('if (document.complete)'));
+  const beforeCompleteBranch = finalize.slice(0, finalize.indexOf('if (result.complete)'));
   assert.equal(beforeCompleteBranch.includes('mountPreview'), false);
 });

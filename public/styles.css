@@ -188,6 +188,11 @@ body::before {
   box-shadow: 0 0 0 3px rgba(220, 60, 61, 0.16);
 }
 
+.server-pill[data-state="replay"] .server-dot {
+  background: var(--lane-left);
+  box-shadow: 0 0 0 3px rgba(51, 140, 237, 0.18);
+}
+
 /* ---------- Hero + composer ---------- */
 
 .hero {
@@ -799,7 +804,7 @@ kbd {
 
 .gauge-stats {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 12px;
   margin: 14px 0 0;
   padding-top: 12px;

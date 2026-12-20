@@ -11,6 +11,9 @@ const PUBLIC_DIR = path.resolve(fileURLToPath(new URL('../public/', import.meta.
 const LANE_BY_ID = new Map(LANES.map((lane) => [lane.id, lane]));
 const MAX_BODY_BYTES = 16 * 1024;
 const DEFAULT_TIMEOUT_MS = 300_000;
+// Each lane request opens one paid upstream stream. Two lanes per run, so the
+// default allows two overlapping runs before new lanes get a 429.
+const DEFAULT_MAX_CONCURRENT_STREAMS = 4;
 
 const MIME_TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -123,7 +126,7 @@ function publicStreamError(error, apiKey) {
 }
 
 async function handleLane(req, res, lane, config) {
-  if (!config.apiKey) {
+  if (!config.apiKey && !config.replay) {
     sendJson(res, 503, {
       error: 'FIREWORKS_API_KEY is not set on the server. Add it to the server environment and restart.',
     });
@@ -151,6 +154,16 @@ async function handleLane(req, res, lane, config) {
     return;
   }
 
+  if (config.activeStreams >= config.maxConcurrentStreams) {
+    sendJson(
+      res,
+      429,
+      { error: 'Too many lanes are already streaming. Wait for them to finish and try again.' },
+      { 'Retry-After': '10' },
+    );
+    return;
+  }
+
   res.writeHead(200, {
     ...BASE_HEADERS,
     'Content-Type': 'application/x-ndjson; charset=utf-8',
@@ -159,6 +172,57 @@ async function handleLane(req, res, lane, config) {
   });
   res.flushHeaders?.();
 
+  config.activeStreams += 1;
+  try {
+    if (config.replay) await streamReplay(res, lane, config.replay);
+    else await streamUpstream(res, lane, prompt, config);
+  } finally {
+    config.activeStreams -= 1;
+  }
+}
+
+/**
+ * Replay a recorded run with its original timing. Every event, including the
+ * provider-reported usage, comes from a real Fireworks stream captured by
+ * `npm run bench`; only the clock is replayed.
+ */
+async function streamReplay(res, lane, replay) {
+  const recorded = replay.lanes[lane.id];
+  let clientClosed = false;
+  const closed = new Promise((resolve) => {
+    res.on('close', () => {
+      if (!res.writableEnded) clientClosed = true;
+      resolve();
+    });
+  });
+
+  const send = (event) => {
+    if (clientClosed || res.writableEnded || res.destroyed) return;
+    res.write(`${JSON.stringify(event)}\n`);
+  };
+
+  send({ type: 'start', lane: lane.id, model: recorded.model, replay: true });
+
+  const startedAt = performance.now();
+  for (const { t, event } of recorded.events) {
+    const wait = t - (performance.now() - startedAt);
+    if (wait > 0) {
+      let timer;
+      await Promise.race([
+        new Promise((resolve) => {
+          timer = setTimeout(resolve, wait);
+        }),
+        closed,
+      ]);
+      clearTimeout(timer);
+    }
+    if (clientClosed) return;
+    send(event);
+  }
+  if (!res.writableEnded) res.end();
+}
+
+async function streamUpstream(res, lane, prompt, config) {
   const upstream = new AbortController();
   let clientClosed = false;
   res.on('close', () => {
@@ -275,8 +339,12 @@ async function route(req, res, config) {
       return;
     }
     sendJson(res, 200, {
-      ready: Boolean(config.apiKey),
+      ready: Boolean(config.apiKey || config.replay),
+      mode: config.replay ? 'replay' : 'live',
       models: LANES.map((lane) => lane.model),
+      ...(config.replay
+        ? { replay: { prompt: config.replay.prompt, recordedAt: config.replay.recordedAt } }
+        : {}),
     });
     return;
   }
@@ -309,6 +377,34 @@ async function route(req, res, config) {
   await serveStatic(req, res, pathname);
 }
 
+/**
+ * Validate a replay fixture written by scripts/bench.js. Throws on anything
+ * that does not match, so a bad fixture fails at startup instead of mid-demo.
+ */
+export function validateReplay(replay) {
+  if (!replay || typeof replay !== 'object' || typeof replay.prompt !== 'string') {
+    throw new Error('Replay fixture must include a prompt.');
+  }
+  for (const lane of LANES) {
+    const recorded = replay.lanes?.[lane.id];
+    if (!recorded || !Array.isArray(recorded.events) || recorded.events.length === 0) {
+      throw new Error(`Replay fixture has no events for the ${lane.id} lane.`);
+    }
+    let last = 0;
+    for (const entry of recorded.events) {
+      if (typeof entry?.t !== 'number' || !Number.isFinite(entry.t) || entry.t < last) {
+        throw new Error(`Replay fixture timestamps for the ${lane.id} lane must be ascending numbers.`);
+      }
+      if (typeof entry.event?.type !== 'string') {
+        throw new Error(`Replay fixture has an event without a type in the ${lane.id} lane.`);
+      }
+      last = entry.t;
+    }
+    if (typeof recorded.model !== 'string') recorded.model = lane.model;
+  }
+  return replay;
+}
+
 function positiveInteger(value) {
   const parsed = Number.parseInt(value ?? '', 10);
   return Number.isInteger(parsed) && parsed > 0 ? parsed : null;
@@ -323,6 +419,12 @@ export function createApp(options = {}) {
       options.maxOutputTokens ??
       positiveInteger(process.env.FIREWORKS_MAX_OUTPUT_TOKENS) ??
       MAX_OUTPUT_TOKENS,
+    maxConcurrentStreams:
+      options.maxConcurrentStreams ??
+      positiveInteger(process.env.CADENCE_MAX_CONCURRENT_STREAMS) ??
+      DEFAULT_MAX_CONCURRENT_STREAMS,
+    replay: options.replay ? validateReplay(options.replay) : null,
+    activeStreams: 0,
   };
 
   return function handler(req, res) {
