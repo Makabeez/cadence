@@ -55,7 +55,14 @@ The key stays on the server. It is never sent to the browser, never in a static 
 Measured with `npm run bench`: both lanes fired concurrently per run, same formula as the gauge. The script rewrites the block below.
 
 <!-- bench:start -->
-_No published run yet. `npm run bench` writes the table here._
+Prompt: "A metronome that locks to my taps." · 3 run(s) · both lanes fired concurrently · recorded 2026-12-20T22:44:09.459Z
+
+| Lane | Model | Median tok/s (min–max) | Median request → first byte | Median request → done | Median output tokens | Complete docs |
+| --- | --- | --- | --- | --- | --- | --- |
+| Ultrafast | `deepseek-v4p1-flash-1214-ultrafast` | 1583.2 (1398.9–1633.3) | 0.64 s | 19.39 s | 28694 | 3/3 |
+| Standard | `deepseek-v4p1-flash-1214` | 377.7 (374.7–385.5) | 0.93 s | 81.39 s | 30147 | 3/3 |
+
+Median throughput ratio Ultrafast ÷ Standard: **4.19×**
 <!-- bench:end -->
 
 **Limits, stated up front:** small n; one client location; the benchmark measures from the Node process (the UI measures in the browser, one network hop further); `completion_tokens` includes reasoning tokens, so tok/s is reasoning + document throughput, not document-only. Raw per-run numbers are in [`bench/results.json`](bench/results.json).
