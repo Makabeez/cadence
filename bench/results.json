@@ -1,5 +1,5 @@
 {
-  "recordedAt": "2026-12-20T22:44:09.459Z",
+  "recordedAt": "2026-12-20T22:53:30.498Z",
   "prompt": "A metronome that locks to my taps.",
   "maxTokens": 65536,
   "node": "v24.13.0",
@@ -12,26 +12,26 @@
       "ok": 3,
       "errors": 0,
       "completeDocuments": 3,
-      "medianTokPerSec": 1583.2481048582981,
-      "medianTtfbMs": 637.210339,
-      "medianTotalMs": 19393.464557,
-      "medianOutputTokens": 28694,
-      "minTokPerSec": 1398.866215052107,
-      "maxTokPerSec": 1633.2725265041436
+      "medianTokPerSec": 1634.2766958888299,
+      "medianTtfbMs": 517.3036959999881,
+      "medianTotalMs": 18847.237836999993,
+      "medianOutputTokens": 29714,
+      "minTokPerSec": 1591.2768576051585,
+      "maxTokPerSec": 1668.1468178930163
     },
     "right": {
       "model": "deepseek-v4p1-flash-1214",
       "variant": "Standard",
       "runs": 3,
-      "ok": 3,
-      "errors": 0,
-      "completeDocuments": 3,
-      "medianTokPerSec": 377.71464759536207,
-      "medianTtfbMs": 928.516769,
-      "medianTotalMs": 81391.704567,
-      "medianOutputTokens": 30147,
-      "minTokPerSec": 374.66822810554044,
-      "maxTokPerSec": 385.47961984886985
+      "ok": 2,
+      "errors": 1,
+      "completeDocuments": 2,
+      "medianTokPerSec": 390.29679438256903,
+      "medianTtfbMs": 802.0747910000077,
+      "medianTotalMs": 73973.632812,
+      "medianOutputTokens": 28254.5,
+      "minTokPerSec": 371.35746644003524,
+      "maxTokPerSec": 409.23612232510277
     }
   },
   "runs": [
@@ -40,27 +40,27 @@
       "lanes": {
         "left": {
           "metrics": {
-            "ttfbMs": 637.210339,
-            "streamMs": 20512.326118999998,
-            "totalMs": 21149.536458,
-            "outputTokens": 28694,
-            "tokPerSec": 1398.866215052107,
+            "ttfbMs": 539.653056,
+            "streamMs": 24121.986258,
+            "totalMs": 24661.639314,
+            "outputTokens": 39422,
+            "tokPerSec": 1634.2766958888299,
             "finishReason": "stop",
             "completeDocument": true,
-            "contentChars": 25552
+            "contentChars": 25454
           },
           "error": null
         },
         "right": {
           "metrics": {
-            "ttfbMs": 928.516769,
-            "streamMs": 80463.187798,
-            "totalMs": 81391.704567,
-            "outputTokens": 30147,
-            "tokPerSec": 374.66822810554044,
+            "ttfbMs": 790.86171,
+            "streamMs": 89229.389455,
+            "totalMs": 90020.251165,
+            "outputTokens": 33136,
+            "tokPerSec": 371.35746644003524,
             "finishReason": "stop",
             "completeDocument": true,
-            "contentChars": 27549
+            "contentChars": 27604
           },
           "error": null
         }
@@ -71,29 +71,29 @@
       "lanes": {
         "left": {
           "metrics": {
-            "ttfbMs": 827.8893869999883,
-            "streamMs": 15336.081146000011,
-            "totalMs": 16163.970533,
-            "outputTokens": 25048,
-            "tokPerSec": 1633.2725265041436,
+            "ttfbMs": 479.47244800000044,
+            "streamMs": 17812.580812,
+            "totalMs": 18292.05326,
+            "outputTokens": 29714,
+            "tokPerSec": 1668.1468178930163,
             "finishReason": "stop",
             "completeDocument": true,
-            "contentChars": 28734
+            "contentChars": 26786
           },
           "error": null
         },
         "right": {
           "metrics": {
-            "ttfbMs": 689.4764399999985,
-            "streamMs": 99935.244346,
-            "totalMs": 100624.720786,
-            "outputTokens": 38523,
-            "tokPerSec": 385.47961984886985,
-            "finishReason": "stop",
-            "completeDocument": true,
-            "contentChars": 27986
+            "ttfbMs": 759.4462210000056,
+            "streamMs": null,
+            "totalMs": null,
+            "outputTokens": null,
+            "tokPerSec": null,
+            "finishReason": null,
+            "completeDocument": false,
+            "contentChars": 13552
           },
-          "error": null
+          "error": "terminated"
         }
       }
     },
@@ -102,27 +102,27 @@
       "lanes": {
         "left": {
           "metrics": {
-            "ttfbMs": 555.6084380000248,
-            "streamMs": 18837.856118999975,
-            "totalMs": 19393.464557,
-            "outputTokens": 29825,
-            "tokPerSec": 1583.2481048582981,
+            "ttfbMs": 517.3036959999881,
+            "streamMs": 18329.934141000005,
+            "totalMs": 18847.237836999993,
+            "outputTokens": 29168,
+            "tokPerSec": 1591.2768576051585,
             "finishReason": "stop",
             "completeDocument": true,
-            "contentChars": 26799
+            "contentChars": 24077
           },
           "error": null
         },
         "right": {
           "metrics": {
-            "ttfbMs": 1369.4783429999952,
-            "streamMs": 57051.004342,
-            "totalMs": 58420.482684999995,
-            "outputTokens": 21549,
-            "tokPerSec": 377.71464759536207,
+            "ttfbMs": 813.2878720000153,
+            "streamMs": 57113.72658699998,
+            "totalMs": 57927.014459,
+            "outputTokens": 23373,
+            "tokPerSec": 409.23612232510277,
             "finishReason": "stop",
             "completeDocument": true,
-            "contentChars": 24322
+            "contentChars": 28663
           },
           "error": null
         }
