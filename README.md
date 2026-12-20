@@ -1,3 +1,4 @@
+![Cadence — one prompt, two tempos](docs/cadence-banner.svg)
 # Cadence
 
 One prompt, two lanes, same open weights.
